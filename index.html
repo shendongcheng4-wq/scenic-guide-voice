@@ -77,11 +77,10 @@
           <button class="nav-item active" type="button" data-action="nav-chat">
             <svg><use href="#i-chat"/></svg>
             <span>语音问答</span>
-            <span class="nav-live" aria-hidden="true"></span>
           </button>
           <button class="nav-item" type="button" data-action="open-kb">
             <svg><use href="#i-book"/></svg>
-            <span>景区知识库</span>
+            <span>知识库</span>
             <span id="navKbCount" class="nav-badge">—</span>
           </button>
           <button class="nav-item" type="button" data-action="open-profile">
@@ -118,16 +117,13 @@
           <p id="chatSubtitle">AI 语音导游 · 正在读取知识库…</p>
         </div>
         <div class="chat-actions">
-          <button id="wakeToggle" class="speak-toggle wake-toggle" type="button" role="switch" aria-checked="false" data-action="toggle-wake" title="语音唤醒：说两遍唤醒词就能直接提问">
-            <svg><use href="#i-wake"/></svg>
-            <span class="wake-label">语音唤醒</span>
-            <span id="wakeWordLabel" class="wake-word">小溧</span>
-            <span class="switch" aria-hidden="true"><span></span></span>
-          </button>
-          <button id="speakToggle" class="speak-toggle" type="button" role="switch" aria-checked="true" data-action="toggle-speak" title="自动朗读导游回答">
+          <button id="speakToggle" class="speak-toggle" type="button" role="switch" aria-checked="true" aria-label="语音播报" data-action="toggle-speak" title="自动朗读导游回答">
             <svg><use href="#i-volume"/></svg>
-            <span class="speak-label">语音播报</span>
-            <span class="switch" aria-hidden="true"><span></span></span>
+            <span class="speak-label">播报</span>
+          </button>
+          <button id="wakeToggle" class="speak-toggle wake-toggle" type="button" role="switch" aria-checked="false" aria-label="语音唤醒" data-action="toggle-wake" title="语音唤醒：说两遍唤醒词就能直接提问">
+            <svg><use href="#i-wake"/></svg>
+            <span id="wakeWordLabel" class="wake-word">小溧</span>
           </button>
           <button class="btn-ghost new-chat-btn" type="button" data-action="new-chat">
             <svg><use href="#i-plus"/></svg>
@@ -182,7 +178,6 @@
       <div class="kb-head">
         <div class="kb-head-top">
           <div>
-            <div class="eyebrow">KNOWLEDGE BASE</div>
             <h2>知识库</h2>
           </div>
           <button class="icon-btn kb-close" type="button" data-action="close-drawers" aria-label="关闭知识库">
@@ -225,7 +220,7 @@
         <button class="icon-btn modal-close" type="button" data-close-modal="authModal" aria-label="关闭登录窗口">
           <svg><use href="#i-close"/></svg>
         </button>
-        <div class="eyebrow">WELCOME</div>
+        <div class="eyebrow" hidden>WELCOME</div>
         <h3 id="authTitle">登录后，开始语音对话</h3>
         <p class="auth-desc">为了只依据景区知识库回答并保存你的对话记录，需要先登录。登录后会自动继续你刚才的操作。</p>
         <div id="authNotice" class="form-notice" hidden></div>
@@ -266,7 +261,6 @@
     <div class="modal-card form-card">
       <div class="form-card-head">
         <div>
-          <div class="eyebrow">ADD KNOWLEDGE</div>
           <h3 id="docModalTitle">添加景区资料</h3>
         </div>
         <button class="icon-btn modal-close" type="button" data-close-modal="docModal" aria-label="关闭">
@@ -330,7 +324,6 @@
     <div class="modal-card form-card">
       <div class="form-card-head">
         <div>
-          <div class="eyebrow">SCENIC SETTINGS</div>
           <h3 id="profileModalTitle">景区设置</h3>
         </div>
         <button class="icon-btn modal-close" type="button" data-close-modal="profileModal" aria-label="关闭">

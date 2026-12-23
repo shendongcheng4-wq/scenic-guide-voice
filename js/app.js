@@ -665,30 +665,31 @@
     updateHeaderSubtitle();
     renderScenicCard();
     renderWelcomeIfNeeded();
-    els.input.placeholder = '想问点' + p.name + '的什么？例如：' + (p.suggestions[0] || '一日游怎么安排？');
+    els.input.placeholder = '想问点' + p.name + '的什么？';
     els.hintGrounding.textContent = '回答仅来自' + p.name + '知识库';
     updateDocPlaceholder();
     updateWakeUI();
   }
 
   function updateHeaderSubtitle() {
-    var text = 'AI 语音导游 · 知识库限定';
-    if (state.kbLoading) text = 'AI 语音导游 · 正在读取知识库…';
-    else if (state.kbError) text = 'AI 语音导游 · 知识库读取失败';
-    else text += ' · ' + state.docs.length + ' 篇资料';
+    var text = 'AI 语音导游 · 正在读取知识库…';
+    if (!state.kbLoading) {
+      text = state.kbError ? 'AI 语音导游 · 知识库读取失败' : 'AI 语音导游 · ' + state.docs.length + ' 篇资料';
+    }
     els.chatSubtitle.textContent = text;
   }
 
   function renderScenicCard() {
     var p = state.profile;
     var url = coverUrlFor(p);
-    var html = '<div class="scenic-fallback" aria-hidden="true"></div>';
-    if (url) html += '<img class="cover-img" src="' + escapeAttr(url) + '" alt="' + escapeAttr(p.name) + ' 景区封面" loading="lazy" />';
-    html += '<div class="scenic-stamp" aria-hidden="true"><svg><use href="#i-sparkles"/></svg></div>';
-    html += '<div class="scenic-meta">' +
-      '<div class="scenic-city">' + escapeHtml(p.city || '专属 AI 导游') + '</div>' +
-      '<div class="scenic-name">' + escapeHtml(p.name) + '</div>' +
-      '<div class="scenic-tagline">' + escapeHtml(p.tagline || '') + '</div>' +
+    var html = '<div class="scenic-thumb">' +
+      '<div class="scenic-fallback" aria-hidden="true"></div>' +
+      (url ? '<img class="cover-img" src="' + escapeAttr(url) + '" alt="' + escapeAttr(p.name) + ' 封面" loading="lazy" />' : '') +
+      '</div>' +
+      '<div class="scenic-info">' +
+        '<div class="scenic-name">' + escapeHtml(p.name) + '</div>' +
+        '<div class="scenic-city">' + escapeHtml(p.city || '专属 AI 导游') + '</div>' +
+        (p.tagline ? '<div class="scenic-tagline">' + escapeHtml(p.tagline) + '</div>' : '') +
       '</div>';
     els.scenicCard.innerHTML = html;
     var img = $('.cover-img', els.scenicCard);
@@ -708,39 +709,25 @@
 
   function renderWelcome() {
     var p = state.profile;
-    var url = coverUrlFor(p);
-    var heroBg = '<div class="welcome-hero-fallback" aria-hidden="true"></div>';
-    if (url) heroBg += '<div class="welcome-hero-bg" style="background-image:url(&quot;' + escapeHtml(url) + '&quot;)" aria-hidden="true"></div>';
-    var waves = '';
-    for (var w = 0; w < 7; w++) waves += '<i></i>';
     var suggestions = p.suggestions && p.suggestions.length ? p.suggestions.slice(0, 6) : defaultSuggestions(p.name);
-    var cards = suggestions.map(function (q, i) {
+    var cards = suggestions.map(function (q) {
       return '<button class="suggest-card" type="button" data-action="ask" data-q="' + escapeAttr(q) + '">' +
-        '<span class="suggest-num">' + String(i + 1).padStart(2, '0') + '</span>' +
         '<span class="suggest-text">' + escapeHtml(q) + '</span>' +
         '<svg><use href="#i-chevron"/></svg>' +
         '</button>';
     }).join('');
 
-    var trust = '<div class="trust-row">' +
-      '<span class="trust-item"><svg><use href="#i-shield"/></svg>回答只来自景区知识库</span>' +
-      '<span class="trust-item"><svg><use href="#i-doc"/></svg>每条回答附资料来源</span>' +
-      '<span class="trust-item"><svg><use href="#i-mic"/></svg>点麦克风即可开口问</span>' +
-      '</div>';
-
     return '<section class="welcome" aria-label="欢迎">' +
-      '<div class="welcome-hero">' + heroBg +
-        '<div class="welcome-hero-content">' +
-          '<div class="hero-eyebrow"><svg><use href="#i-sparkles"/></svg>' + escapeHtml((p.city ? p.city + ' · ' : '') + p.name + ' AI 语音导游') + '</div>' +
-          '<h2>' + escapeHtml(p.tagline || ('你好，我是' + p.name + '的 AI 导游')) + '</h2>' +
-          '<p>' + escapeHtml(p.greeting) + '</p>' +
-          '<div class="hero-voice-hint"><span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span id="heroVoiceHint" class="hero-voice-text">' + escapeHtml(voiceHintText()) + '</span></div>' +
-        '</div>' +
-        '<div class="hero-wave" aria-hidden="true">' + waves + '</div>' +
+      '<div class="welcome-intro">' +
+        '<div class="welcome-eyebrow">' + escapeHtml((p.city ? p.city + ' · ' : '') + p.name + ' AI 语音导游') + '</div>' +
+        '<h2>' + escapeHtml(p.tagline || ('你好，我是' + p.name + '的 AI 导游')) + '</h2>' +
+        '<p class="welcome-lead">' + escapeHtml(p.greeting) + '</p>' +
+        '<div class="welcome-voice"><span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span id="heroVoiceHint" class="hero-voice-text">' + escapeHtml(voiceHintText()) + '</span></div>' +
       '</div>' +
-      '<div class="suggest-head"><h3>试试这样问</h3><span>点一下就能发送，也可以按住麦克风直接说</span></div>' +
-      '<div class="suggest-grid">' + cards + '</div>' +
-      trust +
+      '<div class="suggest-block">' +
+        '<div class="suggest-head"><h3>试试这样问</h3></div>' +
+        '<div class="suggest-grid">' + cards + '</div>' +
+      '</div>' +
       '</section>';
   }
 
@@ -1675,9 +1662,8 @@
     }
 
     return '<div class="msg assistant" data-msg-id="' + idAttr + '">' +
-      '<div class="msg-avatar" aria-hidden="true"><svg><use href="#i-sparkles"/></svg></div>' +
       '<div class="msg-body">' +
-        '<div class="msg-meta"><span class="msg-name">小岚</span><span>AI 导游</span>' + (metaStatus ? '<span>· ' + escapeHtml(metaStatus) + '</span>' : '') + '</div>' +
+        '<div class="msg-meta"><span class="msg-name">小岚</span>' + (metaStatus ? '<span>' + escapeHtml(metaStatus) + '</span>' : '') + '</div>' +
         textBlock +
         sourcesHtml + toolsHtml + errorHtml +
       '</div></div>';
@@ -2422,7 +2408,7 @@
       if (els.micBtn) els.micBtn.disabled = true;
     } else {
       var p = state.profile;
-      els.input.placeholder = '想问点' + p.name + '的什么？例如：' + ((p.suggestions && p.suggestions[0]) || '一日游怎么安排？');
+      els.input.placeholder = '想问点' + p.name + '的什么？';
       if (els.micBtn) els.micBtn.disabled = false;
     }
     updateSendButton();
@@ -2680,17 +2666,9 @@
   }
 
   function openKbPanel() {
-    if (window.innerWidth <= 1120) {
-      els.app.classList.remove('sidebar-open');
-      els.app.classList.add('kb-open');
-      els.kbPanel.scrollTop = 0;
-    } else {
-      els.kbSearch.focus({ preventScroll: true });
-      els.kbPanel.animate(
-        [{ boxShadow: '0 24px 54px -36px rgba(20,45,36,.42), 0 0 0 0 rgba(200,150,78,0)' }, { boxShadow: '0 24px 54px -36px rgba(20,45,36,.42), 0 0 0 4px rgba(200,150,78,.35)' }, { boxShadow: '0 24px 54px -36px rgba(20,45,36,.42), 0 0 0 0 rgba(200,150,78,0)' }],
-        { duration: 900, easing: 'ease' }
-      );
-    }
+    els.app.classList.remove('sidebar-open');
+    els.app.classList.add('kb-open');
+    if (window.innerWidth > 880) els.kbSearch.focus({ preventScroll: true });
   }
 
   function openAuthModal(notice) {
@@ -2716,10 +2694,8 @@
     state.kbSearch = '';
     els.kbSearch.value = '';
     renderKb();
-    if (window.innerWidth <= 1120) {
-      els.app.classList.remove('sidebar-open');
-      els.app.classList.add('kb-open');
-    }
+    els.app.classList.remove('sidebar-open');
+    els.app.classList.add('kb-open');
     window.setTimeout(function () {
       var card = els.kbList.querySelector('.kb-card[data-doc-id="' + String(docId).replace(/"/g, '') + '"]');
       if (card) {
@@ -2940,7 +2916,6 @@
 
     // 点击遮罩关闭用户菜单的补充：滚动/窗口尺寸变化时关闭抽屉
     window.addEventListener('resize', function () {
-      if (window.innerWidth > 1120) els.app.classList.remove('kb-open');
       if (window.innerWidth > 880) els.app.classList.remove('sidebar-open');
     });
   }
