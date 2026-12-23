@@ -238,6 +238,20 @@
   MockSpeechRecognition.prototype.start = function () {
     if (this._active) { var e = new Error('recognition has already started'); e.name = 'InvalidStateError'; throw e; }
     var self = this;
+    var speech = window.__mockSpeech;
+    if (speech && speech.autoFailNext) {
+      // 测试用：模拟浏览器拒绝启动（如页面刚打开、还没点按时的 not-allowed）
+      var code = speech.autoFailNext === true ? 'not-allowed' : String(speech.autoFailNext);
+      speech.autoFailNext = null;
+      this._active = true; this._rows = [];
+      setTimeout(function () {
+        if (!self._active) return;
+        self._active = false; removeActive(self);
+        if (typeof self.onerror === 'function') self.onerror({ error: code });
+        if (typeof self.onend === 'function') self.onend({ type: 'end' });
+      }, 25);
+      return;
+    }
     this._active = true; this._rows = [];
     speechActive.push(this);
     setTimeout(function () { if (self._active && typeof self.onstart === 'function') self.onstart({ type: 'start' }); }, 20);
@@ -290,6 +304,7 @@
   }
   window.__mockSpeech = {
     recs: speechRecs,
+    autoFailNext: null,
     active: function () {
       return speechActive.map(function (r) { return { continuous: !!r.continuous, interimResults: !!r.interimResults, lang: r.lang }; });
     },

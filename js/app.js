@@ -44,10 +44,14 @@
     autoSpeak: storageGetBool(CFG.storageKeys.autoSpeak, true),
     listening: false,
     speaking: false,
-    // 语音唤醒：wakeEnabled 是用户开关（本地记住），wakePhase 为 'standby'（等唤醒词）或 'awake'（已唤醒，正在收音提问）
-    wakeEnabled: storageGetBool(CFG.storageKeys.wakeEnabled, false),
+    // 语音唤醒：默认开启（wakeEnabled 是用户开关，本地记住）；
+    // wakePhase 为 'standby'（等唤醒词）或 'awake'（已唤醒，正在收音提问）；
+    // wakeHold 记录被浏览器暂时拦住的原因：'' | 'gesture'（待首次点按）| 'denied'（麦克风被拦截）| 'no-mic' | 'lang' | 'unstable'
+    wakeEnabled: storageGetBool(CFG.storageKeys.wakeEnabled, true),
     wakePhase: 'standby',
     wakeCapturing: false,
+    wakeHold: '',
+    wakeRetryAt: 0,
     authChallenge: null,
     authBusy: false,
     codeCooldown: 0,
@@ -63,6 +67,7 @@
   var wakeMonitor = null;
   var wakeTicker = null;
   var wakeTimers = { pending: null, capture: null, guard: null };
+  var hadUserGesture = false; // 页面打开后是否已有真实点按/按键（浏览器允许自动收音的前提）
   var els = {};
   var fonts = {};
 
@@ -512,6 +517,8 @@
     });
     if (!ok) return;
     resetWakeCapture();
+    state.wakeHold = '';
+    state.wakeRetryAt = 0;
     if (voice) voice.cancelAll();
     if (state.generating) stopGeneration();
     try { await state.cloud.auth.signOut(); } catch (err) { /* 即使网络失败也清理本地界面状态 */ }
@@ -714,11 +721,41 @@
     if (!state.messages.length) renderChat({ scroll: 'none' });
   }
 
+  // 被浏览器拦住语音唤醒时的说明文字（同时用于提示条、底部提示和欢迎页提示）
+  function wakeHoldText() {
+    var w = primaryWakeWord();
+    if (state.wakeHold === 'gesture') return '点一下「开启」，之后说「' + w + '，' + w + '」就能对话';
+    if (state.wakeHold === 'denied') return '麦克风被浏览器拦截了，点「开启」重新授权';
+    if (state.wakeHold === 'no-mic') return '没有检测到可用的麦克风，接上后点「开启」';
+    if (state.wakeHold === 'lang') return '当前浏览器不支持中文语音识别，可点麦克风或直接打字';
+    if (state.wakeHold === 'unstable') return '语音唤醒暂时连不上，稍后自动重试，也可以点「重试」';
+    return '';
+  }
+
   function voiceHintText() {
     var w = primaryWakeWord();
-    if (!voice || !voice.recognitionSupported) return '点一下麦克风，直接开口问';
-    if (state.wakeEnabled) return '说「' + w + '，' + w + '」唤醒我，或点麦克风直接问';
-    return '点麦克风直接问；打开「语音唤醒」，说「' + w + '」也能对话';
+    if (state.wakePhase === 'awake') return '我在，请讲…直接说出想问的' + state.profile.name + '问题';
+    if (state.listening) return '正在聆听，请说话…';
+    if (!voice || !voice.recognitionSupported) return '直接打字提问；语音识别需要新版 Edge / Chrome';
+    if (!state.user) return '登录后直接说「' + w + '，' + w + '」就能对话';
+    if (state.wakeHold) return wakeHoldText();
+    if (state.wakeEnabled && wakeMonitor && wakeMonitor.running) return '已开启语音唤醒 · 直接说「' + w + '，' + w + '」或「' + w + '，想问的问题」';
+    if (state.wakeEnabled) return '正在开启语音唤醒…也可以先点麦克风说话';
+    return '说「' + w + '，' + w + '」唤醒我（点右上角猫脸开启），或点麦克风直接问';
+  }
+
+  function composerHintText() {
+    var w = primaryWakeWord();
+    if (state.wakePhase === 'awake') return '我在，请讲…';
+    if (state.listening) return '正在聆听…点一下结束';
+    if (state.speaking) return '正在朗读…';
+    if (state.generating) return '正在组织回答…';
+    if (!voice || !voice.recognitionSupported) return '直接打字提问';
+    if (!state.user) return '登录后直接说「' + w + '，' + w + '」就能对话';
+    if (state.wakeHold) return wakeHoldText();
+    if (state.wakeEnabled && wakeMonitor && wakeMonitor.running) return '直接说「' + w + '，' + w + '」唤醒我 · 也可以打字';
+    if (state.wakeEnabled) return '语音唤醒准备中…也可以直接打字';
+    return '点麦克风说话，或直接打字；右上角可开启语音唤醒';
   }
 
   // 「小溧」的霓虹猫脸形象：深墨蓝剪影 + 青白发光描边 + 大眼睛
@@ -2162,7 +2199,7 @@
   }
 
   function wakeArmed() {
-    return !!(state.wakeEnabled && state.user && wakeSupported());
+    return !!(state.wakeEnabled && state.user && wakeSupported() && !state.wakeHold);
   }
 
   function wakeBlocked() {
@@ -2184,9 +2221,13 @@
     syncWake();
   }
 
-  /** 根据当前状态启动 / 暂停常驻监听：仅当已登录、已开启、空闲、没有弹窗且页面可见时监听唤醒词 */
+  /** 根据当前状态启动 / 暂停常驻监听：已登录、已开启、没被浏览器拦住、空闲、没有弹窗且页面可见时监听唤醒词 */
   function syncWake() {
     if (!wakeMonitor) { updateWakeUI(); return; }
+    if (state.wakeHold === 'unstable' && state.wakeRetryAt && Date.now() >= state.wakeRetryAt) {
+      state.wakeHold = '';
+      state.wakeRetryAt = 0;
+    }
     var want = wakeArmed() && state.wakePhase !== 'awake' && !wakeBlocked();
     if (want && !wakeMonitor.running) wakeMonitor.start();
     else if (!want && wakeMonitor.running) wakeMonitor.stop();
@@ -2196,9 +2237,14 @@
 
   function startWakeTicker() {
     stopWakeTicker();
-    // 兜底：朗读、生成、弹窗等状态变化后，确保唤醒监听能及时恢复或暂停
+    // 兜底：朗读、生成、弹窗等状态变化后，确保唤醒监听能及时恢复或暂停；网络类失败按时间自动重试
     wakeTicker = window.setInterval(function () {
       if (!state.wakeEnabled) return;
+      if (state.wakeHold === 'unstable' && state.wakeRetryAt && Date.now() >= state.wakeRetryAt) {
+        state.wakeHold = '';
+        state.wakeRetryAt = 0;
+        updateWakeUI();
+      }
       syncWake();
     }, 1200);
   }
@@ -2207,30 +2253,58 @@
     if (wakeTicker) { window.clearInterval(wakeTicker); wakeTicker = null; }
   }
 
-  function onWakeStatus() {
+  function onWakeStatus(status) {
+    if (status === 'listening' && state.wakeEnabled && state.user && !state.wakeHold && !storageGet(CFG.storageKeys.wakeIntro)) {
+      storageSet(CFG.storageKeys.wakeIntro, '1');
+      var w = primaryWakeWord();
+      toast('语音唤醒已就绪：直接说「' + w + '，' + w + '」就能问我。', 'success');
+    }
     updateWakeUI();
     updateVoiceUI();
   }
 
   function onWakeError(code, fails) {
+    var w = primaryWakeWord();
     if (code === 'not-allowed' || code === 'service-not-allowed') {
-      setWakeEnabled(false);
-      toast('麦克风权限被拒绝，语音唤醒已关闭。请在浏览器地址栏允许麦克风后再开启。', 'error');
+      if (!hadUserGesture) {
+        // 浏览器不允许页面一打开就自动占用麦克风：先挂起，等用户第一次点按/按键后自动重启（不用再点麦克风）
+        state.wakeHold = 'gesture';
+        updateWakeUI();
+        updateVoiceUI();
+        syncMuseState();
+      } else {
+        state.wakeHold = 'denied';
+        toast('麦克风被浏览器拦截了，语音唤醒暂时用不了。请在地址栏允许麦克风后点「开启」；也可以点麦克风说话。', 'error');
+        updateWakeUI();
+        updateVoiceUI();
+        syncMuseState();
+      }
       return;
     }
     if (code === 'audio-capture') {
-      setWakeEnabled(false);
-      toast('没有检测到可用的麦克风，语音唤醒已关闭。', 'error');
+      state.wakeHold = 'no-mic';
+      toast('没有检测到可用的麦克风，语音唤醒暂时用不了。接上麦克风后点「开启」。', 'error');
+      updateWakeUI();
+      updateVoiceUI();
+      syncMuseState();
       return;
     }
     if (code === 'language-not-supported') {
-      setWakeEnabled(false);
-      toast('当前浏览器不支持中文语音识别，语音唤醒已关闭。', 'error');
+      state.wakeHold = 'lang';
+      toast('当前浏览器不支持中文语音识别，语音唤醒暂时用不了；可以点麦克风说话或直接打字。', 'error');
+      updateWakeUI();
+      updateVoiceUI();
+      syncMuseState();
       return;
     }
     if (code === 'unstable') {
-      setWakeEnabled(false);
-      toast('语音唤醒连不上识别服务，已先关闭；可以点麦克风继续提问。', 'error');
+      // 不关闭用户设置，20 秒后自动重试；期间仍可点麦克风提问
+      state.wakeHold = 'unstable';
+      state.wakeRetryAt = Date.now() + 20000;
+      toast('语音唤醒暂时连不上识别服务，稍后会自动重试；也可以点一下麦克风说话。', 'info');
+      updateWakeUI();
+      updateVoiceUI();
+      syncMuseState();
       return;
     }
     if (code === 'network' && fails === 2) {
@@ -2241,6 +2315,8 @@
   function setWakeEnabled(on, opts) {
     opts = opts || {};
     state.wakeEnabled = !!on;
+    state.wakeHold = '';
+    state.wakeRetryAt = 0;
     storageSet(CFG.storageKeys.wakeEnabled, state.wakeEnabled ? 'true' : 'false');
     if (!state.wakeEnabled) {
       resetWakeCapture();
@@ -2249,11 +2325,44 @@
       stopWakeTicker();
       updateWakeUI();
       updateVoiceUI();
+      syncMuseState();
       return;
     }
     startWakeTicker();
     if (!opts.silent && window.ScenicVoice && typeof window.ScenicVoice.playChime === 'function') window.ScenicVoice.playChime('on');
     updateWakeUI();
+    updateVoiceUI();
+    syncWake();
+  }
+
+  /** 清除挂起原因并立刻重试（由「开启」按钮、右上角猫脸或麦克风权限恢复触发） */
+  function retryWake() {
+    if (!wakeSupported()) {
+      toast('当前浏览器不支持语音唤醒（需要新版 Edge / Chrome 的语音识别），可以点麦克风说话，或直接输入文字。', 'error');
+      return;
+    }
+    var w = primaryWakeWord();
+    if (!state.user) {
+      state.pendingAction = function () {
+        state.wakeEnabled = true;
+        storageSet(CFG.storageKeys.wakeEnabled, 'true');
+        state.wakeHold = '';
+        state.wakeRetryAt = 0;
+        startWakeTicker();
+        updateWakeUI();
+        updateVoiceUI();
+        syncWake();
+        toast('语音唤醒已开启：直接说「' + w + '，' + w + '」就能问我。', 'success');
+      };
+      openAuthModal('登录后会自动开启语音唤醒，直接说「' + w + '，' + w + '」就能问我。');
+      return;
+    }
+    if (!state.wakeEnabled) { setWakeEnabled(true); return; }
+    state.wakeHold = '';
+    state.wakeRetryAt = 0;
+    startWakeTicker();
+    updateWakeUI();
+    updateVoiceUI();
     syncWake();
   }
 
@@ -2263,21 +2372,16 @@
       return;
     }
     var w = primaryWakeWord();
+    if (!state.user) { retryWake(); return; }
+    // 被浏览器挂起时，点猫脸等于“重试开启”
+    if (state.wakeEnabled && state.wakeHold) { retryWake(); return; }
     if (state.wakeEnabled) {
       setWakeEnabled(false);
-      toast('已关闭语音唤醒。', 'info');
-      return;
-    }
-    if (!state.user) {
-      state.pendingAction = function () {
-        setWakeEnabled(true);
-        toast('语音唤醒已开启：说「' + w + '，' + w + '」或「' + w + '，想问的问题」就能直接问。', 'success');
-      };
-      openAuthModal('登录后会自动开启语音唤醒。');
+      toast('已关闭语音唤醒。点右上角的猫脸可以重新开启。', 'info');
       return;
     }
     setWakeEnabled(true);
-    toast('语音唤醒已开启：说「' + w + '，' + w + '」或「' + w + '，天目湖门票多少钱」就能直接问我。再次点击可关闭。', 'success');
+    toast('语音唤醒已开启：直接说「' + w + '，' + w + '」或「' + w + '，天目湖门票多少钱」就能问我。再次点击可关闭。', 'success');
   }
 
   /** 常驻监听实时吐出的识别文本：先判断有没有叫唤醒词 */
@@ -2382,29 +2486,30 @@
   function updateWakeUI() {
     var w = primaryWakeWord();
     var supported = wakeSupported();
-    var armed = !!(state.wakeEnabled && state.user && supported && state.wakePhase === 'standby' && wakeMonitor && wakeMonitor.running);
+    var armed = !!(wakeArmed() && state.wakePhase === 'standby' && wakeMonitor && wakeMonitor.running);
+    var held = !!(state.wakeEnabled && state.user && supported && state.wakeHold);
     if (els.wakeToggle) {
-      els.wakeToggle.setAttribute('aria-checked', state.wakeEnabled ? 'true' : 'false');
+      var on = !!(state.wakeEnabled && state.user && supported);
+      els.wakeToggle.setAttribute('aria-checked', on ? 'true' : 'false');
       els.wakeToggle.classList.toggle('armed', armed);
+      els.wakeToggle.classList.toggle('held', held);
       if (!supported) {
         els.wakeToggle.disabled = true;
         els.wakeToggle.title = '当前浏览器不支持语音唤醒，建议使用新版 Edge 或 Chrome';
       } else if (!state.user) {
-        els.wakeToggle.title = '登录后可开启语音唤醒：说「' + w + '，' + w + '」就能直接提问';
+        els.wakeToggle.title = '登录后自动开启语音唤醒：直接说「' + w + '，' + w + '」就能提问';
+      } else if (held) {
+        els.wakeToggle.title = wakeHoldText() + '（点击重试）';
+      } else if (state.wakeEnabled) {
+        els.wakeToggle.title = '语音唤醒已开启：直接说「' + w + '，' + w + '」或「' + w + '，问题」就能问我（点击关闭）';
       } else {
-        els.wakeToggle.title = state.wakeEnabled
-          ? '语音唤醒已开启：说「' + w + '，' + w + '」或「' + w + '，问题」唤醒（点击关闭）'
-          : '语音唤醒：说「' + w + '，' + w + '」就能直接提问（点击开启）';
+        els.wakeToggle.title = '语音唤醒已关闭（点击开启）：说「' + w + '，' + w + '」就能直接提问';
       }
     }
     if (els.wakeWordLabel) els.wakeWordLabel.textContent = w;
-    if (els.composerHintText) {
-      els.composerHintText.textContent = (state.wakeEnabled && state.user && supported && state.wakePhase === 'standby' && !state.listening && !state.speaking)
-        ? '说「' + w + '，' + w + '」唤醒我，或点一下说话'
-        : (state.listening || state.speaking || state.wakePhase === 'awake' ? els.composerHintText.textContent : '点一下说话，或直接打字');
-    }
     var hint = document.getElementById('heroVoiceHint');
     if (hint) hint.textContent = voiceHintText();
+    if (els.composerHintText) els.composerHintText.textContent = composerHintText();
   }
 
   /* ======================================================================
@@ -2476,7 +2581,7 @@
 
   function syncMuseState() {
     var root = document.documentElement;
-    var armed = !!(state.wakeEnabled && state.user && wakeSupported() && state.wakePhase === 'standby' && !state.generating && !state.speaking && !state.listening && wakeMonitor && wakeMonitor.running);
+    var armed = !!(wakeArmed() && state.wakePhase === 'standby' && !state.generating && !state.speaking && !state.listening && wakeMonitor && wakeMonitor.running);
     root.classList.toggle('is-wake-armed', armed);
     root.classList.toggle('is-wake-awake', state.wakePhase === 'awake');
     root.classList.toggle('is-listening', !!state.listening);
@@ -2487,26 +2592,30 @@
   function updateVoiceUI() {
     if (!els.micBtn) return;
     var w = primaryWakeWord();
-    var armed = !!(state.wakeEnabled && state.user && wakeSupported() && state.wakePhase === 'standby' && !state.generating && !state.speaking && !state.listening && wakeMonitor && wakeMonitor.running);
+    var supported = wakeSupported();
+    var armed = !!(wakeArmed() && state.wakePhase === 'standby' && !state.generating && !state.speaking && !state.listening && wakeMonitor && wakeMonitor.running);
     var awake = state.wakePhase === 'awake';
+    var holdText = wakeHoldText();
+    var showHold = !!(holdText && state.wakeEnabled && state.user && supported && !state.listening && !state.speaking && !awake);
     document.documentElement.classList.toggle('is-listening', state.listening);
     syncMuseState();
     els.micBtn.classList.toggle('listening', !!state.listening);
     els.micBtn.classList.toggle('wake-armed', armed && !state.listening);
     els.micBtn.setAttribute('aria-label', state.listening
       ? '正在聆听，点击停止'
-      : (armed ? '说「' + w + '，' + w + '」唤醒我，或点一下开始提问' : '按一下开始语音提问'));
+      : (armed ? '直接说「' + w + '，' + w + '」就能问我；也可以点一下麦克风提问'
+        : (showHold ? '点一下开启语音对话' : '按一下开始语音提问')));
     els.micBtn.title = state.listening
       ? '点击结束说话'
-      : (armed ? '说「' + w + '，' + w + '」或点一下说话' : '按一下说话');
+      : (armed ? '直接说「' + w + '，' + w + '」就能问我' : (showHold ? '点页面上的「开启」就能语音唤醒' : '按一下说话'));
 
     var wakeStandby = !!(armed && !state.listening && !state.speaking);
-    var showBar = !!(state.listening || state.speaking || wakeStandby || awake);
+    var showBar = !!(state.listening || state.speaking || wakeStandby || awake || showHold);
     els.voiceStatus.hidden = !showBar;
     if (showBar) {
       var textEl = els.voiceStatusText;
       var stopBtn = els.voiceStopBtn;
-      els.voiceStatus.classList.remove('is-listening', 'is-speaking', 'is-wake', 'is-awake');
+      els.voiceStatus.classList.remove('is-listening', 'is-speaking', 'is-wake', 'is-awake', 'is-need');
       if (state.listening) {
         textEl.textContent = '正在聆听，请说话…';
         stopBtn.textContent = '说完了';
@@ -2519,19 +2628,19 @@
         textEl.textContent = '我在，请讲…';
         stopBtn.textContent = '取消';
         els.voiceStatus.classList.add('is-awake');
-      } else {
-        textEl.textContent = '说「' + w + '，' + w + '」唤醒我';
-        stopBtn.textContent = '关闭唤醒';
+      } else if (wakeStandby) {
+        textEl.textContent = '正在等你叫我 · 说「' + w + '，' + w + '」或「' + w + '，想问的问题」';
+        stopBtn.textContent = '关闭';
         els.voiceStatus.classList.add('is-wake');
+      } else if (showHold) {
+        textEl.textContent = holdText;
+        stopBtn.textContent = state.wakeHold === 'unstable' ? '重试' : '开启';
+        els.voiceStatus.classList.add('is-need');
       }
     }
-    if (els.composerHintText) {
-      if (state.listening) els.composerHintText.textContent = '正在聆听…点一下结束';
-      else if (state.speaking) els.composerHintText.textContent = '正在朗读…';
-      else if (awake) els.composerHintText.textContent = '我在，请讲…';
-      else if (state.wakeEnabled && state.user && wakeSupported()) els.composerHintText.textContent = '说「' + w + '，' + w + '」唤醒我，或点一下说话';
-      else els.composerHintText.textContent = '点一下说话，或直接打字';
-    }
+    if (els.composerHintText) els.composerHintText.textContent = composerHintText();
+    var hero = document.getElementById('heroVoiceHint');
+    if (hero) hero.textContent = voiceHintText();
   }
 
   function onVoiceState(st) {
@@ -2613,6 +2722,33 @@
     updateSpeakToggle();
     updateWakeUI();
     updateVoiceUI();
+    watchMicPermission();
+  }
+
+  // 用户在地址栏放开/收回麦克风权限时同步状态：放开后自动恢复语音唤醒，无需刷新页面
+  function watchMicPermission() {
+    try {
+      if (!navigator.permissions || typeof navigator.permissions.query !== 'function') return;
+      var p = navigator.permissions.query({ name: 'microphone' });
+      if (!p || typeof p.then !== 'function') return;
+      p.then(function (status) {
+        var onChange = function () {
+          if (status.state === 'granted' && state.wakeEnabled && state.user &&
+              (state.wakeHold === 'denied' || state.wakeHold === 'gesture')) {
+            retryWake();
+            return;
+          }
+          updateWakeUI();
+          updateVoiceUI();
+        };
+        if (typeof status.addEventListener === 'function') status.addEventListener('change', onChange);
+        else status.onchange = onChange;
+        if (status.state === 'granted' && state.wakeEnabled && state.user &&
+            (state.wakeHold === 'denied' || state.wakeHold === 'gesture')) {
+          onChange();
+        }
+      }).catch(function () { /* Firefox 等不支持查询麦克风权限，忽略 */ });
+    } catch (err) { /* ignore */ }
   }
 
   function toggleMic() {
@@ -2792,6 +2928,7 @@
       case 'new-chat': startNewChat(); break;
       case 'toggle-speak': toggleAutoSpeak(); break;
       case 'toggle-wake': toggleWake(); break;
+      case 'wake-retry': retryWake(); break;
       case 'voice-stop':
         if (state.wakePhase === 'awake') {
           cancelWakeCapture();
@@ -2799,9 +2936,11 @@
           voice.stopListening();
         } else if (voice && state.speaking) {
           voice.stopSpeaking();
+        } else if (state.wakeEnabled && state.wakeHold) {
+          retryWake();
         } else if (state.wakeEnabled) {
           setWakeEnabled(false);
-          toast('已关闭语音唤醒。', 'info');
+          toast('已关闭语音唤醒。点右上角的猫脸可以重新开启。', 'info');
         }
         break;
       case 'toggle-mic': toggleMic(); break;
@@ -2830,6 +2969,19 @@
   }
 
   function bindEvents() {
+    // 首次真实点按 / 按键 / 触摸：记下“已有用户手势”，并在语音唤醒等手势时立即自动重启（不用点麦克风）
+    ['pointerdown', 'touchstart', 'keydown', 'mousedown'].forEach(function (evt) {
+      document.addEventListener(evt, function (event) {
+        if (hadUserGesture) return;
+        hadUserGesture = true;
+        if (!state.wakeEnabled || !state.user || state.wakeHold !== 'gesture') return;
+        var target = event && event.target;
+        // 这几个按钮自己的点击逻辑会继续这次重试，这里不要抢先清掉挂起状态，避免同一次点按被处理两次
+        if (target && typeof target.closest === 'function' && target.closest('#voiceStopBtn, #wakeToggle, [data-action="wake-retry"]')) return;
+        retryWake();
+      }, true);
+    });
+
     document.addEventListener('click', function (event) {
       var closeTarget = event.target.closest('[data-close-modal]');
       if (closeTarget) {
@@ -3105,9 +3257,10 @@
         docs: state.docs.length, chunks: state.chunks.length, messages: state.messages.length,
         generating: state.generating, signedIn: !!state.user, autoSpeak: state.autoSpeak,
         modelReady: !!state.model, kbLoading: state.kbLoading, kbError: state.kbError,
-        wakeEnabled: state.wakeEnabled, wakePhase: state.wakePhase, wakeCapturing: state.wakeCapturing,
+        wakeEnabled: state.wakeEnabled, wakeHold: state.wakeHold, wakePhase: state.wakePhase, wakeCapturing: state.wakeCapturing,
         wakeWord: primaryWakeWord(), wakeRunning: !!(wakeMonitor && wakeMonitor.running),
-        wakeListening: !!(wakeMonitor && wakeMonitor.listening), wakeSupported: wakeSupported()
+        wakeListening: !!(wakeMonitor && wakeMonitor.listening), wakeSupported: wakeSupported(),
+        wakeHadGesture: hadUserGesture
       };
     }
   };

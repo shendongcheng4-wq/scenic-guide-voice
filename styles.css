@@ -261,6 +261,10 @@ svg {
 .wake-toggle[aria-checked="true"] .wake-word { background: rgba(255, 255, 255, .22); color: #fff; }
 .wake-toggle[aria-checked="true"]:hover { background: var(--jade-deep); }
 .wake-toggle.armed > svg { animation: wakeGlow 2.4s ease-in-out infinite; }
+.wake-toggle.held { background: #96662a; border-color: transparent; color: #fff; }
+.wake-toggle.held .wake-word { background: rgba(255, 255, 255, .22); color: #fff; }
+.wake-toggle.held > svg { animation: wakeGlow 1.6s ease-in-out infinite; }
+.wake-toggle.held:hover { background: #7f5521; }
 
 .kb-mobile-count {
   position: absolute; top: -3px; right: -3px;
@@ -425,6 +429,10 @@ svg {
 .voice-stop-btn:hover { background: rgba(255, 255, 255, .26); }
 .voice-status.is-wake { max-width: 100%; }
 .voice-status.is-wake .wave i { animation-duration: 2.4s; opacity: .8; }
+.voice-status.is-need { background: rgba(122, 82, 28, .92); border-color: rgba(255, 233, 194, .42); color: #fff7e8; }
+.voice-status.is-need .wave i { animation-duration: 2s; opacity: .55; }
+.voice-status.is-need .voice-stop-btn { background: rgba(255, 255, 255, .94); color: #6b4a1c; border-color: transparent; font-weight: 600; }
+.voice-status.is-need .voice-stop-btn:hover { background: #fff; }
 .voice-status.is-awake { background: #1c6a54; border-color: rgba(255, 255, 255, .22); color: #fff; }
 .voice-status.is-listening { background: rgba(140, 58, 40, .88); border-color: rgba(255, 255, 255, .2); color: #fff; }
 

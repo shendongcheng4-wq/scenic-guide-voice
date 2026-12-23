@@ -24,6 +24,7 @@
     storageKeys: {
       autoSpeak: 'shanyu.autoSpeak',
       wakeEnabled: 'shanyu.wakeEnabled',
+      wakeIntro: 'shanyu.wakeIntro',
       activeConversation: 'shanyu.activeConversation'
     }
   };
