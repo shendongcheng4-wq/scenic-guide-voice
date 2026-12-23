@@ -721,6 +721,27 @@
     return '点麦克风直接问；打开「语音唤醒」，说「' + w + '」也能对话';
   }
 
+  // 「小溧」的霓虹猫脸形象：深墨蓝剪影 + 青白发光描边 + 大眼睛
+  function mascotSvg() {
+    return '<svg class="muse-svg" viewBox="0 0 240 190" aria-hidden="true" focusable="false">' +
+      '<g class="muse-face">' +
+        '<path class="muse-head" d="M120 52C111 52 103 52.5 97 54C82 46 66 33 59 23C55 16.5 47 17.5 46 26C42.5 44 42 64 43 84C44 102 45 118 48.5 131C53.5 148 67 158.5 87 161C98 162.3 110 163 120 163C130 163 142 162.3 153 161C173 158.5 186.5 148 191.5 131C195 118 196 102 197 84C198 64 197.5 44 194 26C193 17.5 185 16.5 181 23C174 33 158 46 143 54C137 52.5 129 52 120 52Z"/>' +
+        '<g class="muse-eye muse-eye-l"><ellipse class="muse-eye-white" cx="94" cy="106" rx="19.5" ry="26"/><ellipse class="muse-pupil" cx="94" cy="107" rx="9.2" ry="14"/></g>' +
+        '<g class="muse-eye muse-eye-r"><ellipse class="muse-eye-white" cx="146" cy="106" rx="19.5" ry="26"/><ellipse class="muse-pupil" cx="146" cy="107" rx="9.2" ry="14"/></g>' +
+        '<path class="muse-mouth" d="M120 133V138M120 138C120 146 109 148.5 104 141M120 138C120 146 131 148.5 136 141"/>' +
+        '<path class="muse-nose" d="M112.5 124C116.5 120.4 123.5 120.4 127.5 124C124.6 129 122 131.5 120 133C118 131.5 115.4 129 112.5 124Z"/>' +
+      '</g>' +
+      '</svg>';
+  }
+
+  function welcomeMascot() {
+    return '<div class="welcome-muse" aria-hidden="true">' +
+      '<span class="muse-aura"></span>' +
+      '<div class="muse-plaque">' + mascotSvg() + '</div>' +
+      '<span class="muse-tag">' + escapeHtml(guideName()) + ' · AI 导游</span>' +
+      '</div>';
+  }
+
   function renderWelcome() {
     var p = state.profile;
     var suggestions = p.suggestions && p.suggestions.length ? p.suggestions.slice(0, 6) : defaultSuggestions(p.name);
@@ -731,6 +752,7 @@
     }).join('');
 
     return '<section class="welcome" aria-label="欢迎">' +
+      welcomeMascot() +
       '<div class="w-bubble w-small">你好！我是' + escapeHtml(guideName()) + '</div>' +
       '<div class="w-bubble w-lead">' +
         (p.tagline ? '<strong>' + escapeHtml(p.tagline) + '</strong>' : '') +
@@ -1672,6 +1694,7 @@
     }
 
     return '<div class="msg assistant" data-msg-id="' + idAttr + '">' +
+      '<div class="msg-avatar" aria-hidden="true">' + mascotSvg() + '</div>' +
       '<div class="msg-body">' +
         '<div class="msg-meta"><span class="msg-name">' + escapeHtml(guideName()) + '</span>' + (metaStatus ? '<span>' + escapeHtml(metaStatus) + '</span>' : '') + '</div>' +
         textBlock +
@@ -2422,6 +2445,7 @@
       if (els.micBtn) els.micBtn.disabled = false;
     }
     updateSendButton();
+    syncMuseState();
     // 开始回答 / 回答结束都会走到这里：回答期间暂停唤醒监听，结束后自动恢复
     if (state.wakeEnabled) syncWake();
   }
@@ -2450,12 +2474,23 @@
     toast(state.autoSpeak ? '已开启语音播报。' : '已关闭语音播报。', 'info');
   }
 
+  function syncMuseState() {
+    var root = document.documentElement;
+    var armed = !!(state.wakeEnabled && state.user && wakeSupported() && state.wakePhase === 'standby' && !state.generating && !state.speaking && !state.listening && wakeMonitor && wakeMonitor.running);
+    root.classList.toggle('is-wake-armed', armed);
+    root.classList.toggle('is-wake-awake', state.wakePhase === 'awake');
+    root.classList.toggle('is-listening', !!state.listening);
+    root.classList.toggle('is-speaking', !!state.speaking);
+    root.classList.toggle('is-generating', !!state.generating);
+  }
+
   function updateVoiceUI() {
     if (!els.micBtn) return;
     var w = primaryWakeWord();
     var armed = !!(state.wakeEnabled && state.user && wakeSupported() && state.wakePhase === 'standby' && !state.generating && !state.speaking && !state.listening && wakeMonitor && wakeMonitor.running);
     var awake = state.wakePhase === 'awake';
     document.documentElement.classList.toggle('is-listening', state.listening);
+    syncMuseState();
     els.micBtn.classList.toggle('listening', !!state.listening);
     els.micBtn.classList.toggle('wake-armed', armed && !state.listening);
     els.micBtn.setAttribute('aria-label', state.listening

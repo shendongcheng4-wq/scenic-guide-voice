@@ -331,10 +331,10 @@ svg {
 
 /* ---------- 消息气泡 ---------- */
 .messages { display: flex; flex-direction: column; gap: 12px; padding-bottom: 4px; }
-.msg { display: flex; max-width: 100%; animation: rise .24s ease both; }
+.msg { display: flex; gap: 8px; max-width: 100%; animation: rise .24s ease both; }
 .msg.user { justify-content: flex-end; }
 .msg-body { min-width: 0; max-width: 100%; display: flex; flex-direction: column; align-items: flex-start; }
-.msg.assistant .msg-body { max-width: min(88%, 640px); }
+.msg.assistant .msg-body { max-width: min(84%, 620px); }
 .msg.user .msg-body { max-width: min(80%, 520px); align-items: flex-end; }
 .msg-avatar, .msg-meta { display: none; }
 .msg-text { font-size: 14px; line-height: 1.8; color: var(--ink); word-break: break-word; overflow-wrap: anywhere; }
@@ -669,6 +669,73 @@ textarea.plain-input { height: auto; padding: 10px 12px; line-height: 1.7; resiz
 .toast.error { background: rgba(109, 42, 30, .96); }
 .toast.error svg { color: #ffd9cc; }
 
+/* ---------- 「小溧」霓虹猫脸形象 ---------- */
+.muse-svg { display: block; width: 100%; height: auto; overflow: visible; }
+.muse-face { filter: drop-shadow(0 0 3px rgba(196, 246, 255, .95)) drop-shadow(0 0 9px rgba(112, 222, 255, .85)) drop-shadow(0 0 20px rgba(70, 186, 255, .55)); }
+.muse-head { fill: url(#museBody); stroke: url(#museRim); stroke-width: 3.4; }
+.muse-eye-white { fill: #f4fdff; }
+.muse-pupil { fill: url(#musePupil); }
+.muse-nose { fill: #f7fdff; }
+.muse-mouth { fill: none; stroke: #f7fdff; stroke-width: 4.3; stroke-linecap: round; stroke-linejoin: round; }
+.muse-eye { transform-box: fill-box; transform-origin: 50% 50%; animation: museBlink 5.6s ease-in-out infinite; }
+.muse-pupil { transform-box: fill-box; transform-origin: 50% 50%; }
+.muse-mouth { transform-box: fill-box; transform-origin: 50% 0%; }
+
+.welcome-muse { position: relative; display: inline-flex; flex-direction: column; align-items: flex-start; gap: 8px; margin-bottom: 2px; animation: rise .5s ease both; }
+.muse-aura {
+  position: absolute; left: -46px; top: -34px; width: 246px; height: 196px; z-index: 0; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(160, 238, 255, .72), rgba(94, 200, 255, .3) 48%, rgba(70, 170, 255, 0) 74%);
+  transform-origin: 50% 48%; animation: museBreathe 4.6s ease-in-out infinite;
+}
+.muse-plaque {
+  position: relative; z-index: 1;
+  display: grid; place-items: center;
+  width: 154px; height: 118px; padding: 10px 14px 8px;
+  border-radius: 26px; border: 1px solid rgba(255, 255, 255, .55);
+  background: linear-gradient(155deg, rgba(255, 255, 255, .34), rgba(255, 255, 255, .08) 46%, rgba(190, 235, 255, .16));
+  -webkit-backdrop-filter: blur(8px) saturate(1.15); backdrop-filter: blur(8px) saturate(1.15);
+  box-shadow: 0 22px 44px -24px rgba(4, 20, 16, .78), inset 0 1px 0 rgba(255, 255, 255, .7), inset 0 -14px 26px -18px rgba(122, 216, 255, .6);
+  transition: border-color .25s, box-shadow .25s;
+}
+.muse-plaque::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(122deg, rgba(255, 255, 255, .32) 0%, rgba(255, 255, 255, 0) 34%, rgba(255, 255, 255, 0) 70%, rgba(255, 255, 255, .12) 100%);
+}
+.muse-plaque .muse-svg { position: relative; width: 126px; }
+.muse-tag {
+  position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 11px; border-radius: 999px;
+  background: rgba(9, 28, 22, .58); border: 1px solid rgba(255, 255, 255, .16);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  color: rgba(255, 255, 255, .94); font-size: 11px; letter-spacing: .04em;
+}
+.muse-tag::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: #8fe8ff; box-shadow: 0 0 8px rgba(143, 232, 255, .9); animation: wakeGlow 2.6s ease-in-out infinite; }
+
+.msg.assistant .msg-avatar {
+  display: grid; place-items: center; align-self: flex-start; flex: none;
+  width: 40px; height: 40px; margin-top: 1px; padding: 5px 5px 4px;
+  border-radius: 14px; border: 1px solid rgba(255, 255, 255, .55);
+  background: linear-gradient(155deg, rgba(255, 255, 255, .36), rgba(255, 255, 255, .1) 52%, rgba(180, 230, 255, .18));
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  box-shadow: 0 10px 22px -14px rgba(4, 20, 16, .72), 0 0 16px -5px rgba(110, 214, 255, .55), inset 0 1px 0 rgba(255, 255, 255, .65);
+}
+.msg.assistant .msg-avatar .muse-svg { width: 30px; }
+
+html.is-wake-armed .welcome-muse .muse-aura { animation: museHaloPulse 2.4s ease-in-out infinite; }
+html.is-wake-awake .welcome-muse .muse-aura,
+html.is-listening .welcome-muse .muse-aura { animation: museHaloPulse 1s ease-in-out infinite; opacity: 1; }
+html.is-wake-awake .welcome-muse .muse-plaque,
+html.is-listening .welcome-muse .muse-plaque {
+  border-color: rgba(190, 242, 255, .85);
+  box-shadow: 0 22px 44px -24px rgba(4, 20, 16, .78), 0 0 34px -8px rgba(110, 216, 255, .8), inset 0 1px 0 rgba(255, 255, 255, .75), inset 0 -14px 26px -16px rgba(132, 222, 255, .75);
+}
+html.is-wake-awake .welcome-muse .muse-pupil,
+html.is-listening .welcome-muse .muse-pupil { animation: museDilate 1.8s ease-in-out infinite; }
+html.is-speaking .welcome-muse .muse-mouth,
+html.is-speaking .messages .msg.assistant:last-child .msg-avatar .muse-mouth { animation: museTalk .25s ease-in-out infinite alternate; }
+html.is-generating .welcome-muse .muse-pupil,
+html.is-generating .messages .msg.assistant:last-child .msg-avatar .muse-pupil { animation: museScan 1.15s ease-in-out infinite alternate; }
+
 /* ---------- 动画 ---------- */
 @keyframes bootSlide { 0% { transform: translateX(-110%); } 100% { transform: translateX(260%); } }
 @keyframes shimmer { 0% { background-position: 100% 0; } 100% { background-position: -100% 0; } }
@@ -684,6 +751,12 @@ textarea.plain-input { height: auto; padding: 10px 12px; line-height: 1.7; resiz
 @keyframes wakeGlow { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
 @keyframes toastIn { from { opacity: 0; transform: translateY(10px) scale(.97); } to { opacity: 1; transform: translateY(0) scale(1); } }
 @keyframes toastOut { to { opacity: 0; transform: translateY(8px) scale(.97); } }
+@keyframes museBlink { 0%, 91%, 100% { transform: scaleY(1); } 94% { transform: scaleY(.12); } }
+@keyframes museBreathe { 0%, 100% { opacity: .66; transform: scale(.95); } 50% { opacity: 1; transform: scale(1.04); } }
+@keyframes museHaloPulse { 0%, 100% { opacity: .72; transform: scale(.96); } 50% { opacity: 1; transform: scale(1.1); } }
+@keyframes museTalk { from { transform: scaleY(.45); } to { transform: scaleY(1.25); } }
+@keyframes museScan { from { transform: translateX(-2.6px); } to { transform: translateX(2.6px); } }
+@keyframes museDilate { 0%, 100% { transform: scale(1); } 50% { transform: scale(.8); } }
 
 /* ---------- 响应式 ---------- */
 @media (max-width: 720px) {
@@ -695,6 +768,14 @@ textarea.plain-input { height: auto; padding: 10px 12px; line-height: 1.7; resiz
   .chat-title p { display: none; }
   .chat-inner { padding: 70px 12px 10px; }
   .welcome { margin-bottom: 4vh; gap: 8px; }
+  .welcome-muse { gap: 6px; }
+  .muse-plaque { width: 128px; height: 98px; padding: 7px 11px 5px; border-radius: 22px; }
+  .muse-plaque .muse-svg { width: 104px; }
+  .muse-aura { left: -40px; top: -30px; width: 208px; height: 164px; }
+  .muse-tag { padding: 3px 9px; font-size: 10.5px; }
+  .msg.assistant .msg-avatar { width: 34px; height: 34px; padding: 4px 4px 3px; border-radius: 12px; }
+  .msg.assistant .msg-avatar .muse-svg { width: 26px; }
+  .msg.assistant .msg-body { max-width: 86%; }
   .w-bubble { max-width: 92%; font-size: 13px; }
   .w-bubble.w-lead strong { font-size: 15px; }
   .suggest-card { padding: 6px 11px; font-size: 12px; }
