@@ -51,6 +51,7 @@
   </div>
 
   <div id="app" class="app" aria-hidden="true">
+    <div id="stageBg" class="stage-bg" aria-hidden="true"></div>
     <div id="drawerBackdrop" class="drawer-backdrop" data-action="close-drawers"></div>
 
     <!-- 左侧栏 -->
@@ -64,7 +65,7 @@
             <div class="brand-name">山语</div>
             <div class="brand-sub">景区 AI 语音导游</div>
           </div>
-          <button class="icon-btn sidebar-close mobile-only" type="button" data-action="close-drawers" aria-label="关闭菜单">
+          <button class="icon-btn sidebar-close" type="button" data-action="close-drawers" aria-label="关闭菜单">
             <svg><use href="#i-close"/></svg>
           </button>
         </div>
@@ -106,10 +107,10 @@
     <!-- 中间对话区 -->
     <main class="chat-panel" aria-label="语音问答">
       <header class="chat-header">
-        <button class="icon-btn mobile-only" type="button" data-action="open-sidebar" aria-label="打开菜单">
+        <button class="glass-btn menu-btn" type="button" data-action="open-sidebar" aria-label="打开菜单" title="菜单与最近对话">
           <svg><use href="#i-menu"/></svg>
         </button>
-        <div class="chat-title">
+        <div class="chat-title glass-chip">
           <div class="chat-title-row">
             <h1 id="chatScenicName">景区导游</h1>
             <span class="online-dot" title="在线"></span>
@@ -117,21 +118,20 @@
           <p id="chatSubtitle">AI 语音导游 · 正在读取知识库…</p>
         </div>
         <div class="chat-actions">
-          <button id="speakToggle" class="speak-toggle" type="button" role="switch" aria-checked="true" aria-label="语音播报" data-action="toggle-speak" title="自动朗读导游回答">
+          <button id="speakToggle" class="glass-btn speak-toggle" type="button" role="switch" aria-checked="true" aria-label="语音播报" data-action="toggle-speak" title="自动朗读导游回答">
             <svg><use href="#i-volume"/></svg>
             <span class="speak-label">播报</span>
           </button>
-          <button id="wakeToggle" class="speak-toggle wake-toggle" type="button" role="switch" aria-checked="false" aria-label="语音唤醒" data-action="toggle-wake" title="语音唤醒：说两遍唤醒词就能直接提问">
+          <button id="wakeToggle" class="glass-btn speak-toggle wake-toggle" type="button" role="switch" aria-checked="false" aria-label="语音唤醒" data-action="toggle-wake" title="语音唤醒：说两遍唤醒词就能直接提问">
             <svg><use href="#i-wake"/></svg>
             <span id="wakeWordLabel" class="wake-word">小溧</span>
           </button>
-          <button class="btn-ghost new-chat-btn" type="button" data-action="new-chat">
-            <svg><use href="#i-plus"/></svg>
-            <span>新对话</span>
-          </button>
-          <button class="icon-btn kb-mobile-btn" type="button" data-action="open-kb" aria-label="打开知识库">
+          <button class="glass-btn kb-mobile-btn" type="button" data-action="open-kb" aria-label="打开知识库" title="知识库">
             <svg><use href="#i-book"/></svg>
             <span id="kbMobileDot" class="kb-mobile-count">—</span>
+          </button>
+          <button class="glass-btn new-chat-btn" type="button" data-action="new-chat" aria-label="新对话" title="新对话">
+            <svg><use href="#i-plus"/></svg>
           </button>
         </div>
       </header>
@@ -151,23 +151,19 @@
           </div>
 
           <div id="composer" class="composer">
-            <button id="micBtn" class="mic-btn" type="button" data-action="toggle-mic" aria-label="按一下开始语音提问" title="按一下说话">
-              <svg><use href="#i-mic"/></svg>
-              <span class="mic-ring" aria-hidden="true"></span>
-            </button>
-            <textarea id="questionInput" class="question-input" rows="1" maxlength="500" placeholder="想问点什么？例如：天目湖一日游怎么安排？" aria-label="输入你的问题" autocomplete="off"></textarea>
+            <textarea id="questionInput" class="question-input" rows="1" maxlength="500" placeholder="想问点什么？" aria-label="输入你的问题" autocomplete="off"></textarea>
             <button id="sendBtn" class="send-btn" type="button" data-action="send" aria-label="发送问题" disabled>
               <svg class="icon-send"><use href="#i-arrow-up"/></svg>
               <svg class="icon-stop"><use href="#i-stop"/></svg>
             </button>
           </div>
 
-          <div class="composer-hint">
-            <span id="composerHintText">按麦克风说话，或直接输入文字 · Enter 发送</span>
-            <button class="hint-kb-link" type="button" data-action="open-kb">
-              <svg><use href="#i-shield"/></svg>
-              <span id="hintGrounding">回答仅来自景区知识库</span>
+          <div class="mic-dock">
+            <button id="micBtn" class="mic-btn" type="button" data-action="toggle-mic" aria-label="按一下开始语音提问" title="按一下说话">
+              <svg><use href="#i-mic"/></svg>
+              <span class="mic-ring" aria-hidden="true"></span>
             </button>
+            <span id="composerHintText" class="mic-dock-text">点一下说话</span>
           </div>
         </div>
       </div>

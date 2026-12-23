@@ -17,7 +17,7 @@
       scenic_profile: [
         {
           id: 1, name: '天目湖', tagline: '一湖碧水，万亩竹海', city: '江苏 · 常州 · 溧阳',
-          greeting: '你好，我是天目湖的 AI 导游「小岚」。', wake_word: '小溧',
+          greeting: '你好，我是天目湖的 AI 导游「小溧」。', wake_word: '小溧',
           suggestions: ['天目湖一日游怎么安排最顺？', '南山竹海怎么玩最省力？', '山水园游船和门票怎么买划算？', '带老人小孩玩，哪条路线最轻松？', '御水温泉几点开门，要带什么？', '天目湖砂锅鱼头哪家好吃？'],
           cover_url: 'assets/tianmuhu-cover.webp', updated_by: 'system', updated_at: now
         }

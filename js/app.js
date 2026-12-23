@@ -542,7 +542,7 @@
   }
 
   function defaultGreeting(profileName) {
-    return '你好，我是' + profileName + '的 AI 导游「小岚」。关于' + profileName + '的景点、路线、门票、交通和美食，都可以问我；我只回答与' + profileName + '景区相关的问题。';
+    return '你好，我是' + profileName + '的 AI 导游「' + guideName() + '」。关于' + profileName + '的景点、路线、门票、交通和美食，都可以问我；我只回答与' + profileName + '景区相关的问题。';
   }
 
   function normalizeWakeWord(value) {
@@ -562,6 +562,11 @@
 
   function primaryWakeWord() {
     return wakeWords()[0] || '小溧';
+  }
+
+  // 导游的名字就用唤醒词：喊「小溧」就能叫应，界面问候也保持一致
+  function guideName() {
+    return primaryWakeWord() || '小溧';
   }
 
   function normalizeProfile(row) {
@@ -664,11 +669,20 @@
     els.chatScenicName.textContent = p.name;
     updateHeaderSubtitle();
     renderScenicCard();
+    renderStageBg();
     renderWelcomeIfNeeded();
     els.input.placeholder = '想问点' + p.name + '的什么？';
-    els.hintGrounding.textContent = '回答仅来自' + p.name + '知识库';
+    if (els.hintGrounding) els.hintGrounding.textContent = '回答仅来自' + p.name + '知识库';
     updateDocPlaceholder();
     updateWakeUI();
+  }
+
+  // 全屏实景背景：景区封面图铺满整屏，没有封面时露出墨绿渐变底色
+  function renderStageBg() {
+    if (!els.stageBg) return;
+    var url = coverUrlFor(state.profile);
+    els.stageBg.style.backgroundImage = url ? 'url("' + url.replace(/"/g, '%22') + '")' : '';
+    els.app.classList.toggle('has-cover', !!url);
   }
 
   function updateHeaderSubtitle() {
@@ -713,21 +727,17 @@
     var cards = suggestions.map(function (q) {
       return '<button class="suggest-card" type="button" data-action="ask" data-q="' + escapeAttr(q) + '">' +
         '<span class="suggest-text">' + escapeHtml(q) + '</span>' +
-        '<svg><use href="#i-chevron"/></svg>' +
         '</button>';
     }).join('');
 
     return '<section class="welcome" aria-label="欢迎">' +
-      '<div class="welcome-intro">' +
-        '<div class="welcome-eyebrow">' + escapeHtml((p.city ? p.city + ' · ' : '') + p.name + ' AI 语音导游') + '</div>' +
-        '<h2>' + escapeHtml(p.tagline || ('你好，我是' + p.name + '的 AI 导游')) + '</h2>' +
-        '<p class="welcome-lead">' + escapeHtml(p.greeting) + '</p>' +
-        '<div class="welcome-voice"><span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span id="heroVoiceHint" class="hero-voice-text">' + escapeHtml(voiceHintText()) + '</span></div>' +
+      '<div class="w-bubble w-small">你好！我是' + escapeHtml(guideName()) + '</div>' +
+      '<div class="w-bubble w-lead">' +
+        (p.tagline ? '<strong>' + escapeHtml(p.tagline) + '</strong>' : '') +
+        '<p>' + escapeHtml(p.greeting) + '</p>' +
       '</div>' +
-      '<div class="suggest-block">' +
-        '<div class="suggest-head"><h3>试试这样问</h3></div>' +
-        '<div class="suggest-grid">' + cards + '</div>' +
-      '</div>' +
+      '<div class="suggest-grid">' + cards + '</div>' +
+      '<div class="welcome-voice"><span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span id="heroVoiceHint" class="hero-voice-text">' + escapeHtml(voiceHintText()) + '</span></div>' +
       '</section>';
   }
 
@@ -1663,7 +1673,7 @@
 
     return '<div class="msg assistant" data-msg-id="' + idAttr + '">' +
       '<div class="msg-body">' +
-        '<div class="msg-meta"><span class="msg-name">小岚</span>' + (metaStatus ? '<span>' + escapeHtml(metaStatus) + '</span>' : '') + '</div>' +
+        '<div class="msg-meta"><span class="msg-name">' + escapeHtml(guideName()) + '</span>' + (metaStatus ? '<span>' + escapeHtml(metaStatus) + '</span>' : '') + '</div>' +
         textBlock +
         sourcesHtml + toolsHtml + errorHtml +
       '</div></div>';
@@ -1741,7 +1751,7 @@
       return p.greeting || defaultGreeting(p.name);
     }
     if (kind === 'capability') {
-      return '我是' + p.name + '的专属 AI 语音导游「小岚」。我可以帮你讲解景点故事、规划游览路线、查询门票和开放时间、推荐美食、解答交通与亲子出行问题。我的回答只来自' + p.name + '景区知识库，你想先了解什么？';
+      return '我是' + p.name + '的专属 AI 语音导游「' + guideName() + '」。我可以帮你讲解景点故事、规划游览路线、查询门票和开放时间、推荐美食、解答交通与亲子出行问题。我的回答只来自' + p.name + '景区知识库，你想先了解什么？';
     }
     if (kind === 'thanks') {
       return '不客气，祝你在' + p.name + '玩得开心。还有想了解的，随时问我。';
@@ -1789,7 +1799,7 @@
     }).join('\n\n');
 
     return [
-      '你是「' + p.name + '」景区的专属 AI 语音导游，名字叫「小岚」。你的服务对象是正在游览或计划游览' + p.name + '的游客。',
+      '你是「' + p.name + '」景区的专属 AI 语音导游，名字叫「' + guideName() + '」。你的服务对象是正在游览或计划游览' + p.name + '的游客。',
       '',
       '【服务范围】',
       '1. 只回答与' + p.name + '景区旅游相关的问题，包括：景点与故事、路线行程、门票预约、开放时间、交通停车、游船体验、美食周边、亲子与长辈出行、无障碍、拍照、安全与实用贴士。',
@@ -2366,9 +2376,9 @@
     }
     if (els.wakeWordLabel) els.wakeWordLabel.textContent = w;
     if (els.composerHintText) {
-      els.composerHintText.textContent = (state.wakeEnabled && state.user && supported)
-        ? '说「' + w + '，' + w + '」唤醒我，或按麦克风说话 · Enter 发送'
-        : '按麦克风说话，或直接输入文字 · Enter 发送';
+      els.composerHintText.textContent = (state.wakeEnabled && state.user && supported && state.wakePhase === 'standby' && !state.listening && !state.speaking)
+        ? '说「' + w + '，' + w + '」唤醒我，或点一下说话'
+        : (state.listening || state.speaking || state.wakePhase === 'awake' ? els.composerHintText.textContent : '点一下说话，或直接打字');
     }
     var hint = document.getElementById('heroVoiceHint');
     if (hint) hint.textContent = voiceHintText();
@@ -2479,6 +2489,13 @@
         stopBtn.textContent = '关闭唤醒';
         els.voiceStatus.classList.add('is-wake');
       }
+    }
+    if (els.composerHintText) {
+      if (state.listening) els.composerHintText.textContent = '正在聆听…点一下结束';
+      else if (state.speaking) els.composerHintText.textContent = '正在朗读…';
+      else if (awake) els.composerHintText.textContent = '我在，请讲…';
+      else if (state.wakeEnabled && state.user && wakeSupported()) els.composerHintText.textContent = '说「' + w + '，' + w + '」唤醒我，或点一下说话';
+      else els.composerHintText.textContent = '点一下说话，或直接打字';
     }
   }
 
@@ -2914,9 +2931,9 @@
       if (state.wakeEnabled) syncWake();
     });
 
-    // 点击遮罩关闭用户菜单的补充：滚动/窗口尺寸变化时关闭抽屉
+    // 窗口尺寸变化时收起抽屉（避免残留半开状态）
     window.addEventListener('resize', function () {
-      if (window.innerWidth > 880) els.app.classList.remove('sidebar-open');
+      if (window.innerWidth <= 640) closeDrawers();
     });
   }
 
@@ -2926,6 +2943,7 @@
 
   function cacheElements() {
     els.app = $('#app');
+    els.stageBg = $('#stageBg');
     els.drawerBackdrop = $('#drawerBackdrop');
     els.sidebar = $('#sidebar');
     els.scenicCard = $('#scenicCard');
