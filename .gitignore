@@ -1,0 +1,12 @@
+# WorkBuddy 本地工程数据（云端应用描述、本地记忆）
+.workbuddy/
+.wbapp_*.genie
+
+# 离线联调产物
+_harness.html
+
+# 系统与编辑器杂项
+.DS_Store
+Thumbs.db
+*.log
+node_modules/
